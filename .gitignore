@@ -1,0 +1,27 @@
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Local secrets and environment files (never commit)
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+secrets*
+
+# Python and Node leftovers
+__pycache__/
+*.pyc
+node_modules/
+
+# Build scratch
+*.tmp
+*.log
