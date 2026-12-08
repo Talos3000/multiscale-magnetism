@@ -32,7 +32,7 @@ The **Trace** switch toggles between direct neighbours and the full upstream and
 
 ## Embedding in Google Sites
 
-1. In Google Sites, choose **Insert → Embed → By URL** and paste `https://munkhuu12.github.io/multiscale-magnetism/`, or choose **Embed code** and paste:
+1. In Google Sites, choose **Insert → Embed → By URL** and paste `https://Talos3000.github.io/multiscale-magnetism/`, or choose **Embed code** and paste:
 
    ```html
    <iframe src="https://munkhuu12.github.io/multiscale-magnetism/" title="Multiscale computational magnetism workflow" width="100%" height="1600" style="border:0" loading="lazy"></iframe>
