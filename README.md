@@ -2,7 +2,7 @@
 
 An interactive map of a multiscale computational magnetism workflow, from atomic structure to magnetocaloric thermodynamics. It shows the methods, the software, and the quantities passed between length and time scales.
 
-**Live site:** https://munkhuu12.github.io/multiscale-magnetism/
+**Live site:** https://Talos3000.github.io/multiscale-magnetism/
 
 ## What it shows
 
