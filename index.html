@@ -25,6 +25,10 @@ h1{font-size:clamp(21px,2.3vw,31px);line-height:1.15;letter-spacing:-.035em;marg
 .switch button[aria-pressed="true"],.seg button[aria-pressed="true"]{color:#e6fbf6;background:#24404a}
 .seglabel{font-size:11px;color:var(--quiet);padding:0 6px 0 7px;text-transform:uppercase;letter-spacing:.08em}
 .toolbar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:10px}
+.routes{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0 0 10px}
+.routes .seglabel{padding-left:0}
+.routes button{background:#101b2b;border:1px solid var(--border);border-radius:6px;padding:4px 10px;color:var(--muted);font-size:12px}
+.routes button:hover,.routes button[aria-pressed="true"]{color:#e6fbf6;background:#24404a;border-color:#52867f}
 .search{position:relative;display:flex;align-items:center;flex:1 1 320px;max-width:520px}
 .search svg{position:absolute;left:10px;width:15px;height:15px;fill:none;stroke:var(--quiet);stroke-width:1.6;stroke-linecap:round}
 .search input{width:100%;background:#0e1828;border:1px solid var(--border);border-radius:8px;padding:7px 10px 7px 32px;font-size:13px}
@@ -58,6 +62,7 @@ select{border:1px solid var(--border);background:#122033;border-radius:6px;paddi
 .wire.x{stroke-dasharray:5 4}.wire.i{stroke:#c9b48e;stroke-dasharray:1.5 3.2;opacity:.65}.wire.c{stroke:#d8cfb8;stroke-dasharray:6 3 1.5 3;opacity:.6}
 .wire.lit{opacity:1;stroke-width:2.3}.wire.up{stroke:var(--up)}.wire.dn{stroke:var(--dn)}.wire.self{stroke:#f2f6fa}.wire.cm{stroke:var(--cmp)}
 .wire.dim{opacity:.06}
+.wire.on-trace:not(.lit){display:none}
 .vertex{cursor:pointer;outline:none;transition:opacity .12s}
 .vertex .face{fill:#132235;stroke-width:1.1;transition:stroke .12s}
 .vertex .name{fill:#eef4fa;font-size:13px;font-weight:640;letter-spacing:-.25px;pointer-events:none}
@@ -190,6 +195,7 @@ sub,sup{font-size:.72em;line-height:0}
   <label class="pick">Inspect <select id="nodepick" aria-label="Inspect a node"></select></label>
   <button type="button" id="reset" class="ghost">Reset view</button>
 </div>
+<div class="routes" id="routes" role="group" aria-label="Highlight a calculation route"><span class="seglabel">Trace a route</span></div>
 <div class="board">
   <div class="boardline">
     <ul class="legend" aria-label="Node types">
@@ -617,6 +623,7 @@ const REFS = {
   w90_feat:['Wannier90 · features','https://wannier.org/features/'],
   w90_berry:['Wannier90 · postw90 berry module','https://wannier90.readthedocs.io/en/latest/user_guide/postw90/berry/'],
   tb2j:['TB2J documentation','https://tb2j.readthedocs.io/en/latest/'],
+  tb2j_conv:['TB2J · Heisenberg conventions','https://tb2j.readthedocs.io/en/latest/src/convention.html'],
   tb2j_omx:['TB2J · OpenMX interface','https://tb2j.readthedocs.io/en/latest/src/openmx.html'],
   tb2j_sd:['TB2J · outputs for Multibinit and Vampire','https://tb2j.readthedocs.io/en/latest/src/multibinit.html'],
   tb2j_paper:['He et al., TB2J (arXiv:2009.01910)','https://arxiv.org/abs/2009.01910'],
@@ -626,6 +633,8 @@ const REFS = {
   evans:['Evans et al., J. Phys.: Condens. Matter 26, 103202 (2014)','https://doi.org/10.1088/0953-8984/26/10/103202'],
   phonopy:['Phonopy documentation','https://phonopy.github.io/phonopy/'],
   phonopy_if:['Phonopy · calculator interfaces','https://phonopy.github.io/phonopy/interfaces.html'],
+  phonopy_init:['Phonopy v4 · setup commands','https://phonopy.github.io/phonopy/phonopy-init.html'],
+  phonopy_vasp:['Phonopy · VASP force calculations','https://phonopy.github.io/phonopy/vasp.html'],
   phonopy_th:['Phonopy · thermal properties','https://phonopy.github.io/phonopy/formulation.html'],
   phonopy_qha:['Phonopy · quasiharmonic approximation','https://phonopy.github.io/phonopy/qha.html'],
   phonopy_tags:['Phonopy · setting tags (DIM, MAGMOM)','https://phonopy.github.io/phonopy/setting-tags.html'],
@@ -643,6 +652,9 @@ const REFS = {
   scipy:['SciPy documentation','https://docs.scipy.org/doc/scipy/'],
   stiffness:['Atxitia et al., PRB 82, 134440 (2010)','https://doi.org/10.1103/PhysRevB.82.134440'],
   br:['Bean & Rodbell, Phys. Rev. 126, 104 (1962)','https://doi.org/10.1103/PhysRev.126.104'],
+  fe2p:['Fujii et al. · first-order Curie transition in Fe₂P','https://doi.org/10.1143/JPSJ.43.41'],
+  spin_fluct:['Ma & Dudarev · longitudinal magnetic fluctuations','https://doi.org/10.1103/PhysRevB.86.054416'],
+  textures:['Leonov & Mostovoy · textures from frustrated exchange','https://doi.org/10.1038/ncomms9275'],
   franco:['Franco et al., Prog. Mater. Sci. 93, 112 (2018)','https://doi.org/10.1016/j.pmatsci.2017.10.005'],
   law:['Law et al., Nat. Commun. 9, 2680 (2018)','https://doi.org/10.1038/s41467-018-05111-w']
 };
@@ -691,7 +703,11 @@ const NODES = [
  full:'Generative diffusion model for crystal structures',
  desc:'Learns the distribution of stable crystals and samples new ones by reversing a noising process; conditioning steers samples toward target properties.',
  space:'Unit cells',time:'None — generative sampling (no physical time)',docs:['mattergen_paper'],al:'generative diffusion'},
-{id:'o_struct',cat:'I',type:'output',wf:'A:0:3',t:'Structure model',s:'ordered · SQS · candidate',
+{id:'in_crystal',cat:'I',type:'input',wf:'A:0:3',t:'Known crystal structure',s:'ordered CIF · POSCAR',
+ full:'Known ordered crystal structure',
+ desc:'Start from a measured or previously determined structure with explicit species on the atomic sites. Read the lattice and coordinates from CIF or POSCAR. Convert partial occupancies to an explicit ordering or a disorder model before a periodic DFT calculation.',
+ out:['Lattice vectors, species and fractional coordinates'],units:['Å'],al:'known crystal structure measured cif poscar ordered unit cell'},
+{id:'o_struct',cat:'I',type:'output',wf:'A:0:4',t:'Structure model',s:'ordered · SQS · candidate',
  full:'Atomic structure model for simulation',
  desc:'Crystal structure passed to electronic-structure or machine-learned-potential calculations: an ordered cell, an SQS supercell for chemical disorder, or a generated candidate. The magnetic configuration (collinear FM, AFM or ferrimagnetic, noncollinear, or spin-disordered) is chosen at the DFT stage.',
  out:['Lattice vectors, atomic positions, species','Initial magnetic moments are set in the DFT input'],
@@ -704,7 +720,7 @@ const NODES = [
  units:['cutoff: eV or Ry','U, J: eV'],al:'functional pbe lda gga hubbard u kpoints cutoff smearing magmom'},
 {id:'m_dft',cat:'II',type:'method',wf:'A:1:0',t:'Kohn–Sham DFT',s:'spin-polarized ground state',
  full:'Spin-polarized Kohn–Sham density functional theory',
- desc:'Solves the Kohn–Sham equations self-consistently for the electronic ground state of a fixed atomic structure and magnetic configuration. Gives total energies, forces and stresses, spin densities and moments, and the Kohn–Sham Hamiltonian used downstream for exchange parameters and phonons.',
+ desc:'Solves the Kohn–Sham equations self-consistently for the electronic ground state of a fixed atomic structure and magnetic configuration. Electronic states or a localized Hamiltonian feed the exchange calculation. Forces on displaced atoms or the linear response of the reference structure feed the phonon calculation.',
  method:'Self-consistent field iteration of the collinear spin-polarized (or noncollinear) Kohn–Sham equations in a plane-wave, augmented-plane-wave or localized-orbital basis; forces from the Hellmann–Feynman theorem.',
  eq:['[−(ħ²/2m)∇² + v^{σ}_{eff}(r)] ψ_{nkσ} = ε_{nkσ} ψ_{nkσ}','v^{σ}_{eff} = v_{ext} + v_{H}[n] + v^{σ}_{xc}[n_{↑}, n_{↓}]','m(r) = n_{↑}(r) − n_{↓}(r);   F_{I} = −∂E/∂R_{I}'],
  in:['Structure model','DFT settings (XC, U, basis, k-mesh, initial moments)'],
@@ -717,7 +733,7 @@ const NODES = [
  desc:'Plane-wave code using the projector-augmented-wave (PAW) method. Covers collinear and noncollinear magnetism with spin–orbit coupling, DFT+U, meta-GGA and hybrid functionals, structural relaxation, linear response and ab initio molecular dynamics.',
  method:'Plane-wave PAW DFT with iterative diagonalization; finite differences (IBRION = 5, 6) and DFPT (IBRION = 7, 8) for force constants; Born–Oppenheimer MD (IBRION = 0) in NVE, NVT or NpT ensembles.',
  in:['POSCAR (structure), INCAR (ISPIN, MAGMOM, LSORBIT, LDAU, …), KPOINTS, POTCAR (PAW datasets)'],
- out:['Total energy, forces, stress (OUTCAR, vasprun.xml)','E(V) points and relaxed structures','Site-projected spin moments','Orbital moments with SOC (LORBMOM) [opt]','Magnetocrystalline anisotropy from SOC total-energy differences','DOS, PDOS, band structure, charge and spin density (CHGCAR)','Elastic tensor (IBRION = 6, ISIF ≥ 3) [opt]','Forces of Phonopy-displaced supercells (IBRION = −1), or DFPT force constants (IBRION = 7, 8) for phonopy --fc','AIMD trajectories (XDATCAR) at finite T','Wannier90 interface (LWANNIER90) [opt]','Hyperfine parameters (LHYPERFINE) [opt]','Born effective charges, dielectric tensor (LEPSILON) [opt]'],
+ out:['Total energy, forces, stress (OUTCAR, vasprun.xml)','E(V) points and relaxed structures','Site-projected spin moments','Orbital moments with SOC (LORBMOM) [opt]','Magnetocrystalline anisotropy from SOC total-energy differences','DOS, PDOS, band structure, charge and spin density (CHGCAR)','Elastic tensor (IBRION = 6, ISIF ≥ 3) [opt]','Forces of Phonopy-displaced supercells (IBRION = −1), or DFPT force constants (IBRION = 7, 8) for phonopy-init --fc','AIMD trajectories (XDATCAR) at finite T','Wannier90 interface (LWANNIER90) [opt]','Hyperfine parameters (LHYPERFINE) [opt]','Born effective charges, dielectric tensor (LEPSILON) [opt]'],
  units:['eV, Å, μ_{B}'],space:'Periodic cells of 0.3–3 nm',time:'None for static DFT; for AIMD, femtosecond steps and picosecond runs',
  lim:['Commercial licence','Frozen-core PAW datasets','Site moments and orbital moments are integrated inside PAW spheres'],
  docs:['vasp','vasp_npt','vasp_dfpt'],mag:true,al:'vasp paw plane wave'},
@@ -785,6 +801,10 @@ const NODES = [
  eq:['Birch–Murnaghan: E(V) = E_{0} + (9V_{0}B_{0}/16){[(V_{0}/V)^{2/3} − 1]³B′_{0} + [(V_{0}/V)^{2/3} − 1]²[6 − 4(V_{0}/V)^{2/3}]}','B_{0} = V ∂²E/∂V² at V_{0};   κ = 1/B'],
  units:['E: eV','V: Å³','B: GPa'],space:'Unit cell',
  lim:['Depends on the magnetic state used: ferromagnetic and paramagnetic volumes can differ strongly in magnetoelastic materials','Static: thermal expansion needs QHA or MD'],al:'energy volume eos birch murnaghan bulk modulus'},
+{id:'o_relaxed',cat:'II',type:'output',wf:'A:2:4',t:'Relaxed unit cell',s:'lattice · positions · spin state',
+ full:'Relaxed reference structure for lattice dynamics',
+ desc:'Equilibrium atomic coordinates and cell at the chosen pressure or volume. Keep the magnetic state and force settings consistent between relaxation and phonon calculations. A validated interatomic potential can also provide a relaxed structure.',
+ units:['Å'],space:'Unit cell or magnetic supercell',al:'relaxed cell contcar phonon reference geometry'},
 {id:'p_dos',cat:'II',type:'property',wf:null,t:'DOS & bands',s:'spin-resolved',
  full:'Electronic density of states and band structure',
  desc:'Spin-resolved total and projected density of states and band dispersion: exchange splitting, Fermi-level DOS N(E_{F}) and band topology.',
@@ -825,12 +845,12 @@ const NODES = [
  full:'TB2J — magnetic interaction parameters from DFT Hamiltonians',
  desc:'Python package that computes Heisenberg-model parameters between magnetic atoms with the magnetic force theorem (Liechtenstein–Katsnelson–Antropov–Gubanov, LKAG) and Green functions of a localized-basis Hamiltonian. Reads Wannier90 Hamiltonians or pseudo-atomic-orbital Hamiltonians directly (SIESTA, OpenMX through TB2J-OpenMX, ABACUS).',
  method:'Rigid rotations of local moments treated as a perturbation; the second-order energy change follows from G(ε) = (ε − H)^{−1} integrated up to E_{F}. With SOC (spinor) Hamiltonians the full 3×3 exchange tensor is obtained: isotropic J, antisymmetric DMI and symmetric anisotropic exchange.',
- eq:['H = −Σ_{i<j} [J_{ij} S_{i}·S_{j} + D_{ij}·(S_{i}×S_{j}) + S_{i}·Γ_{ij}·S_{j}]   (generic form; conventions differ between codes)','J_{ij} ∝ ∫ Im Tr[Δ_{i} G^{↑}_{ij}(ε) Δ_{j} G^{↓}_{ji}(ε)] dε, integrated up to E_{F}   (collinear LKAG)'],
+ eq:['TB2J exchange.out: H_{ex} = −Σ_{i≠j} J^{TB2J}_{ij} S_{i}·S_{j}, with unit spins','Counting each bond once: H_{ex} = −Σ_{i<j} J^{pair}_{ij} S_{i}·S_{j}, with J^{pair}_{ij} = 2J^{TB2J}_{ij} in the same energy units','J_{ij} ∝ ∫ Im Tr[Δ_{i} G^{↑}_{ij}(ε) Δ_{j} G^{↓}_{ji}(ε)] dε, integrated up to E_{F}   (collinear LKAG)'],
  in:['Wannier90 H(R) and Wannier centres (wann2J.py)','OpenMX .scfout Hamiltonian (openmx2J.py, TB2J-OpenMX)','Magnetic elements, Fermi energy, k-mesh, pair cutoff','For DMI and anisotropic exchange: SOC Hamiltonians, typically for magnetization along x, y and z, merged with TB2J_merge.py'],
  out:['Isotropic exchange J_{ij} versus distance','DMI vectors D_{ij} (SOC input only)','Symmetric anisotropic exchange (SOC input only)','Orbital decomposition of J_{ij} [opt]','Magnon dispersion of the spin model [pp]','Ready-made inputs for Multibinit and VAMPIRE (vampire.UCF in tensorial format: exchange values are 2 × the TB2J convention; DMI and anisotropic exchange included since v0.7.2)','Magnetocrystalline anisotropy in recent versions [opt]'],
  units:['meV'],space:'Atom pairs within a cutoff (0.2–1.5 nm)',time:'None — static, adiabatic mapping',
  lim:['Magnetic force theorem: small rotations about a reference state; J_{ij} can depend on that state','Long-range RKKY tails in metals need large cutoffs and dense k-meshes','Inherits the quality of the Wannier or PAO basis','Conventions differ: TB2J’s exchange.out and the vampire.UCF it writes differ by a factor of 2 — use one convention consistently'],
- docs:['tb2j','tb2j_omx','tb2j_sd','tb2j_paper','lkag'],mag:true,al:'tb2j exchange lkag green function magnetic force theorem'},
+ docs:['tb2j','tb2j_conv','tb2j_omx','tb2j_sd','tb2j_paper','lkag'],mag:true,al:'tb2j exchange lkag green function magnetic force theorem'},
 {id:'m_lkag',cat:'III',type:'method',wf:null,t:'Magnetic force theorem',s:'LKAG Green-function method',
  full:'Magnetic force theorem (Liechtenstein–Katsnelson–Antropov–Gubanov)',
  desc:'Maps small rotations of local moments onto a classical Heisenberg model, so exchange parameters follow from one self-consistent calculation instead of total energies of many magnetic configurations.',
@@ -838,8 +858,9 @@ const NODES = [
 {id:'o_jij',cat:'III',type:'output',wf:'A:3:3',t:'Exchange J_{ij}',s:'isotropic pair exchange',
  full:'Isotropic exchange parameters J_{ij} (atomistic)',
  desc:'Pairwise isotropic Heisenberg exchange between atoms i and j, usually listed versus distance. A discrete atomistic quantity (energy per pair), not the continuum exchange stiffness A_{ex} of micromagnetics, which is a lattice sum over J_{ij}.',
- eq:['H_{ex} = −Σ_{i<j} J_{ij} S_{i}·S_{j}   (|S_{i}| = 1)','Mean-field estimate (classical, one sublattice): k_{B}T^{MF}_{C} = (1/3) Σ_{j} J_{0j}; it overestimates T_{C}'],
- units:['meV (or J) per pair'],space:'Atom pairs (0.2–1.5 nm)',mag:true,al:'jij exchange heisenberg exchange coupling'},
+ eq:['H_{ex} = −Σ_{i<j} J^{pair}_{ij} S_{i}·S_{j},   |S_{i}| = 1','J^{pair}_{ij} = 2J^{TB2J}_{ij} for raw exchange.out values in the same units','Classical one-sublattice ferromagnet: k_{B}T^{MF}_{C} = (1/3) Σ_{j} J^{pair}_{0j} = (2/3) Σ_{j} J^{TB2J}_{0j}'],
+ lim:['TB2J already converts its tensorial vampire.UCF export to the VAMPIRE convention and energy units. Use that export as written.','For several magnetic sublattices, the mean-field ordering temperature follows from the exchange matrix. Monte Carlo estimates the transition independently from sampled order parameters.'],
+ units:['meV (or J) per pair'],space:'Atom pairs (0.2–1.5 nm)',docs:['tb2j_conv','tb2j_sd'],mag:true,al:'jij exchange heisenberg exchange coupling'},
 {id:'o_dij',cat:'III',type:'output',wf:'A:3:4',t:'DMI vectors D_{ij}',s:'antisymmetric · needs SOC',
  full:'Dzyaloshinskii–Moriya interaction vectors',
  desc:'Antisymmetric exchange D_{ij}·(S_{i}×S_{j}) arising from spin–orbit coupling on bonds without inversion symmetry. Requires a relativistic noncollinear Hamiltonian; vanishes by symmetry on centrosymmetric bonds (Moriya rules).',
@@ -858,7 +879,7 @@ const NODES = [
 {id:'in_spinH',cat:'IV',type:'input',wf:'A:4:3',t:'Spin Hamiltonian',s:'J_{ij} · D_{ij} · μ_{i} · K_{i}',
  full:'Atomistic spin Hamiltonian parameters',
  desc:'Classical spin model built from DFT and TB2J results: exchange (isotropic, DMI, anisotropic), atomic moments that set the spin length, single-ion anisotropy and Zeeman coupling. In VAMPIRE it is written as a unit-cell file (.ucf) plus a material file.',
- eq:['H = −Σ_{i<j} J_{ij} S_{i}·S_{j} − Σ_{i<j} D_{ij}·(S_{i}×S_{j}) − Σ_{i} K_{i}(S_{i}·e_{i})² − Σ_{i} μ_{i} S_{i}·B','S_{i}: unit vector;  B = μ_{0}H'],
+ eq:['H = −Σ_{i<j} [J^{pair}_{ij} S_{i}·S_{j} + D^{pair}_{ij}·(S_{i}×S_{j}) + S_{i}·Γ^{pair}_{ij}·S_{j}] − Σ_{i} K_{i}(S_{i}·e_{i})² − Σ_{i} μ_{i} S_{i}·B','Each pair appears once. S_{i} is a unit vector and B = μ_{0}H is the applied field variable.'],
  in:['J_{ij}, D_{ij} and anisotropic exchange from TB2J','μ_{i} from DFT','K_{i} from the MAE','Crystal structure and magnetic sublattices'],
  units:['J per pair or per atom (VAMPIRE uses joules)','μ_{i}: μ_{B}'],
  lim:['Classical spins: no quantum statistics','Parameters from one reference state are assumed independent of temperature and volume unless recomputed','Fixed-length spins miss longitudinal moment fluctuations of itinerant magnets'],
@@ -902,10 +923,11 @@ const NODES = [
  desc:'Equilibrium magnetization versus temperature and field from Monte Carlo. Basis for T_{C}, the temperature dependence of M_{s} and, by the Maxwell relation, the field-induced entropy change.',
  units:['μ_{B} per atom; A m² kg^{−1} after conversion'],
  lim:['Classical M(T) is too linear at low temperature; quantum rescaling of the temperature axis can be applied'],mag:true,al:'magnetization curve m(t) m(h) isotherm'},
-{id:'p_Tc',cat:'IV',type:'property',wf:'A:6:1',t:'Curie / Néel T',s:'T_{C}, T_{N} (continuous)',
- full:'Curie temperature T_{C} and Néel temperature T_{N}',
- desc:'Ordering temperature of a continuous (second-order) transition, where the (sublattice) order parameter vanishes. Not the same as the first-order transition temperature T_{t}, where the free energies of two phases cross.',
- eq:['From the inflection of M(T), the peak of χ(T), or the crossing of Binder cumulants for several system sizes'],units:['K'],mag:true,al:'curie temperature tc neel temperature tn ordering temperature'},
+{id:'p_Tc',cat:'IV',type:'property',wf:'A:6:1',t:'Magnetic ordering T',s:'Curie T_{C} · Néel T_{N}',
+ full:'Magnetic ordering temperature (Curie or Néel)',
+ desc:'T_{C} denotes the ferromagnetic ordering temperature and T_{N} the antiferromagnetic ordering temperature. The onset of order can be continuous or first order. Fe₂P is an example of a first-order Curie transition.',
+ method:'For a continuous transition, compare size-dependent susceptibility peaks or Binder crossings. Use the uniform magnetization for a ferromagnet and the staggered order parameter or structure factor at the ordering wavevector for an antiferromagnet. For a first-order transition, locate equilibrium coexistence.',
+ units:['K'],docs:['evans','fe2p'],mag:true,al:'curie temperature tc neel temperature tn ordering temperature'},
 {id:'p_chi',cat:'IV',type:'property',wf:null,t:'Susceptibility χ(T)',s:'from fluctuations',
  full:'Magnetic susceptibility',
  desc:'Response of magnetization to field from equilibrium fluctuations; peaks at T_{C} in finite systems.',units:['dimensionless (SI) or μ_{B} T^{−1}'],mag:true,al:'susceptibility chi'},
@@ -934,7 +956,8 @@ const NODES = [
  eq:['δ_{w} = π√(A/K),  σ_{w} = 4√(AK) (continuum reference)'],units:['nm; J m^{−2}'],mag:true,al:'domain wall width energy'},
 {id:'p_fluct',cat:'IV',type:'property',wf:null,t:'Thermal fluctuations',s:'spin disorder',
  full:'Thermal spin fluctuations',
- desc:'Transverse and longitudinal fluctuations of the magnetization at finite temperature, which reduce M_{s}(T) and soften A(T) and K(T).',mag:true,al:'fluctuations spin noise'},
+ desc:'In fixed-length Metropolis MC and stochastic LLG, each atomic moment fluctuates in direction while its magnitude stays fixed. The magnitude of the net or sublattice magnetization can fluctuate as spins reorient. Local longitudinal fluctuations of an individual moment require a variable-moment model.',
+ docs:['evans','spin_fluct'],mag:true,al:'fluctuations spin noise transverse longitudinal'},
 
 // ── V · Lattice dynamics and finite-T thermodynamics ──
 {id:'in_md',cat:'V',type:'input',wf:null,t:'MD conditions',s:'T · P · ensemble · Δt',
@@ -967,39 +990,55 @@ const NODES = [
  in:['MatterSim forces and stresses','T, P, ensemble, time step'],out:['⟨V⟩(T): thermal expansion','Anharmonic vibrational DOS [pp]','Diffusion and structural fluctuations'],
  space:'1–10 nm cells',time:'Physical time: Δt ≈ 1–2 fs, trajectories up to ns',
  lim:['Inherits the errors of the potential','Classical nuclei','No spin degrees of freedom'],docs:['mattersim'],al:'ml md machine learning molecular dynamics'},
-{id:'in_disp',cat:'V',type:'input',wf:'B:1:0',t:'Displaced supercells',s:'phonopy -d · POSCAR-{number}',
+{id:'m_disp',cat:'V',type:'method',wf:'B:1:0',t:'Phonopy displacements',s:'relaxed cell → supercells',
+ full:'Generate finite displacements with Phonopy',
+ desc:'Use the relaxed reference cell, supercell matrix and magnetic symmetry to generate symmetry-distinct atomic displacements. In Phonopy v4, phonopy-init -d --dim 2 2 2 -c POSCAR is one example.',
+ in:['Relaxed unit cell','Supercell dimensions','Magnetic moments for symmetry where applicable'],
+ out:['Displaced supercell structures and phonopy_disp.yaml'],time:STATIC,docs:['phonopy_init','phonopy_vasp','phonopy_tags'],al:'finite displacement preparation phonopy-init'},
+{id:'in_disp',cat:'V',type:'input',wf:'B:1:1',t:'Displaced supercells',s:'POSCAR-001, POSCAR-002, …',
  full:'Displaced supercells for the finite-displacement method',
- desc:'Written by Phonopy before any force calculation: phonopy -d --dim … takes the relaxed unit cell and writes the perfect supercell (SPOSCAR), the symmetry-distinct displaced supercells (POSCAR-001, POSCAR-002, …) and phonopy_disp.yaml. Each POSCAR-{number} is one single-point force calculation in VASP (IBRION = −1, PREC = Accurate) or MatterSim. For magnetic cells, --magmom sets the magnetic symmetry and Phonopy writes a MAGMOM file whose line goes into the supercell INCAR.',
+ desc:'Phonopy writes one structure per displacement and records the displacement vectors in phonopy_disp.yaml. Use each numbered structure as a fixed geometry for a separate force calculation. The magnetic reference state and atom order must match the displacement dataset.',
  space:'Supercells of 1–2 nm',
  lim:['Needs a tightly relaxed unit cell in the same magnetic state','Lower symmetry (magnetic order, SQS disorder) means more displacements and more force calculations'],
- docs:['phonopy_if','phonopy_tags'],al:'displaced supercells poscar sposcar phonopy -d finite displacement magmom'},
-{id:'o_fc',cat:'V',type:'output',wf:'B:1:1',t:'Force constants Φ',s:'finite displacements · DFPT',
+ docs:['phonopy_init','phonopy_if','phonopy_tags'],al:'displaced supercells poscar sposcar finite displacement magmom'},
+{id:'m_force',cat:'V',type:'method',wf:'B:1:2',t:'Single-point forces',s:'VASP · QE · WIEN2k · ML',
+ desc:'Calculate all atomic forces at each displaced geometry with the same electronic settings. For VASP use static single points (IBRION = −1). Quantum ESPRESSO, WIEN2k and validated MatterSim forces can also supply the displacement dataset.',
+ in:['Displaced structures'],out:['Forces for every atom in each supercell'],units:['eV Å^{−1}'],time:STATIC,docs:['phonopy_vasp','phonopy_if'],al:'force calculation static vasp single point'},
+{id:'o_forces',cat:'V',type:'output',wf:'B:1:3',t:'Displacement–force sets',s:'displacements + atomic forces',
+ full:'Matched displacements and forces',
+ desc:'Keep the same atom and displacement order when collecting results. For VASP, phonopy-init -f disp-001/vasprun.xml disp-002/vasprun.xml collects the force sets. Phonopy then fits the harmonic force constants from the matched displacements and forces.',
+ units:['Displacements: Å','Forces: eV Å^{−1}'],docs:['phonopy_init','phonopy_vasp'],al:'forces force_sets vasprun phonopy-init'},
+{id:'m_dfpt',cat:'V',type:'method',wf:'B:2:3',t:'DFPT phonons',s:'linear response · reference cell',
+ full:'Harmonic force constants from density-functional perturbation theory',
+ desc:'Calculate the harmonic response about the undisplaced reference structure. VASP uses IBRION = 7 or 8 on the perfect supercell. In Phonopy v4, phonopy-init --fc vasprun.xml imports its force constants. Quantum ESPRESSO uses ph.x on a q grid followed by q2r.x and the appropriate interface.',
+ in:['Relaxed reference structure'],out:['Harmonic force constants Φ'],time:STATIC,docs:['vasp_dfpt','phonopy_if','phonopy_init'],al:'DFPT linear response phonopy force_constants q2r'},
+{id:'o_fc',cat:'V',type:'output',wf:'B:2:2',t:'Force constants Φ',s:'finite displacements · DFPT',
  full:'Interatomic (harmonic) force constants',
- desc:'Second derivatives of the energy with respect to atomic displacements. Finite displacements: Phonopy writes the displaced supercells, VASP (or QE, WIEN2k, MatterSim) returns their forces, phonopy -f collects them into FORCE_SETS and Phonopy builds Φ. DFPT: VASP with IBRION = 7 or 8 on the perfect supercell gives Φ directly, read with phonopy --fc vasprun.xml into FORCE_CONSTANTS.',
- eq:['Φ_{αβ}(lκ, l′κ′) = ∂²E / ∂u_{α}(lκ) ∂u_{β}(l′κ′) ≈ −F_{β}(l′κ′) / u_{α}(lκ)'],
+ desc:'Second derivatives of the energy with respect to atomic displacements. Phonopy fits Φ to displacement–force sets, or reads the force constants obtained directly from a linear-response calculation. FORCE_SETS stores displacements and forces. FORCE_CONSTANTS stores Φ.',
+ eq:['Φ_{αβ}(lκ, l′κ′) = −∂F_{β}(l′κ′)/∂u_{α}(lκ)'],
  units:['eV Å^{−2}'],space:'Supercells of 1–2 nm',
  lim:['Depend on the magnetic order of the supercell (spin–phonon coupling)','Harmonic: temperature enters only via volume (QHA) or MD-based methods'],al:'force constants phonon displacements dfpt'},
-{id:'sw_phonopy',cat:'V',type:'software',wf:'B:1:2',t:'Phonopy',s:'harmonic phonons',
+{id:'sw_phonopy',cat:'V',type:'software',wf:'B:2:1',t:'Phonopy',s:'phonon spectrum · thermal data',
  full:'Phonopy — phonon calculations at harmonic and quasi-harmonic levels',
- desc:'Works on both sides of the force calculator: phonopy -d writes the displaced supercells, and after VASP (or Quantum ESPRESSO, WIEN2k, or MatterSim through the Python API) returns their forces, phonopy -f builds FORCE_SETS and the force constants. With VASP DFPT it reads the force constants instead (phonopy --fc vasprun.xml). It then computes phonon dispersions, densities of states and harmonic thermal properties; phonopy-qha also provides a QHA workflow.',
+ desc:'Phonopy generates displaced supercells and fits harmonic force constants to the resulting forces. It also accepts force constants from DFPT. It diagonalizes the dynamical matrix to obtain the phonon spectrum and evaluates vibrational thermodynamics. Phonopy v4 uses phonopy-init for preparation (-d), collecting forces (-f) and converting VASP DFPT results (--fc).',
  method:'Finite-displacement supercell method; diagonalization of the dynamical matrix; harmonic statistical mechanics.',
  eq:['D_{αβ}(κκ′, q) = Σ_{l′} Φ_{αβ}(0κ, l′κ′) e^{iq·[r(l′κ′) − r(0κ)]} / √(m_{κ}m_{κ′})','F_{vib} = Σ_{qν} [ħω_{qν}/2 + k_{B}T ln(1 − exp(−ħω_{qν}/k_{B}T))]','S_{vib} = k_{B} Σ_{qν} [(n+1) ln(n+1) − n ln n],   n = 1/[exp(ħω/k_{B}T) − 1]'],
  in:['Relaxed unit cell and supercell matrix (DIM)','Collinear MAGMOM of the unit cell (--magmom) for magnetic symmetry','Forces of the displaced supercells (vasprun.xml → FORCE_SETS), or DFPT force constants (FORCE_CONSTANTS)','Born charges and dielectric tensor for polar materials [opt]'],
  out:['Phonon dispersion, DOS and PDOS','F_{vib}(T), S_{vib}(T), C_{V}(T) (harmonic)','Mode Grüneisen parameters [opt]','F_{vib}(T,V) or phonon DOS at several volumes for QHA','Thermal displacements [opt]'],
  units:['THz (cm^{−1}, meV); J K^{−1} mol^{−1}'],space:'Supercells of 1–2 nm',time:'None — harmonic lattice dynamics (frequencies, no trajectory)',
  lim:['Harmonic: imaginary modes signal a dynamical instability, possibly of the assumed magnetic state','Without --magmom the symmetry ignores the spin order of a magnetic cell','Phonons of the paramagnetic state need spin-disordered supercells and averaging'],
- docs:['phonopy','phonopy_if','phonopy_tags','phonopy_th','phonopy_qha'],al:'phonopy phonon dispersion harmonic'},
-{id:'m_phon',cat:'V',type:'method',wf:null,t:'Harmonic lattice dynamics',s:'finite-displacement method',
- full:'Harmonic lattice dynamics (finite-displacement supercell method)',
+ docs:['phonopy','phonopy_init','phonopy_vasp','phonopy_if','phonopy_tags','phonopy_th','phonopy_qha'],al:'phonopy phonon dispersion harmonic'},
+{id:'m_phon',cat:'V',type:'method',wf:null,t:'Harmonic lattice dynamics',s:'force constants → phonons',
+ full:'Harmonic lattice dynamics from force constants',
  desc:'Phonon frequencies from the dynamical matrix built from harmonic force constants.',space:'Supercells',time:'None — frequencies, no trajectory',docs:['phonopy_th'],al:'harmonic phonons lattice dynamics'},
 {id:'p_phdisp',cat:'V',type:'property',wf:null,t:'Phonon dispersion & DOS',s:'ω(q), g(ω)',
  full:'Phonon dispersion and density of states',
  desc:'Vibrational spectrum; dynamical stability check; input for thermal properties.',units:['THz'],al:'phonon dispersion dos'},
-{id:'o_fvib',cat:'V',type:'output',wf:'B:2:0',t:'F_{vib}(T,V)',s:'phonon free energy per volume',
+{id:'o_fvib',cat:'V',type:'output',wf:'B:2:0',t:'F_{vib}(T,V)',s:'free energy at each volume',
  full:'Vibrational free energy at several volumes',
  desc:'Harmonic phonon free energy (or phonon DOS) computed at several volumes; the input for the quasiharmonic approximation.',
  eq:['F_{vib}(T,V) = Σ_{qν} [ħω_{qν}(V)/2 + k_{B}T ln(1 − exp(−ħω_{qν}(V)/k_{B}T))]'],units:['eV or kJ mol^{−1}'],al:'vibrational free energy'},
-{id:'p_Svib',cat:'V',type:'property',wf:'B:2:1',t:'Vibrational entropy',s:'S_{vib}(T) — lattice, not spin',
+{id:'p_Svib',cat:'V',type:'property',wf:'B:3:3',t:'Vibrational entropy',s:'lattice entropy S_{vib}(T)',
  full:'Vibrational (lattice) entropy S_{vib}',
  desc:'Entropy of lattice vibrations from the phonon spectrum — not the magnetic entropy, which comes from spin disorder. With electronic and magnetic entropy it adds to the total entropy needed for ΔT_{ad}. At a magnetoelastic first-order transition the jump in S_{vib} between phases can be a large part of the transition entropy.',
  eq:['S_{vib}(T) = k_{B} Σ_{qν} [(n+1) ln(n+1) − n ln n]','S_{tot} = S_{vib} + S_{mag} + S_{el}'],units:['J mol^{−1} K^{−1} or J kg^{−1} K^{−1}'],al:'vibrational entropy lattice entropy phonon entropy'},
@@ -1022,7 +1061,7 @@ const NODES = [
  desc:'Harmonic phonons evaluated at several volumes; the free energy minimized over volume at each temperature gives thermal expansion and finite-temperature thermodynamics including zero-point motion.',
  eq:['G(T,P) = min_{V} [E(V) + F_{vib}(T,V) + PV]'],space:'Bulk',time:EQUIL,
  lim:['Fails near melting or for strongly anharmonic modes'],docs:['phonopy_qha','gibbs2_tm'],al:'qha quasiharmonic approximation'},
-{id:'p_alpha',cat:'V',type:'property',wf:'B:2:2',t:'Thermal expansion',s:'V(T), α(T)',
+{id:'p_alpha',cat:'V',type:'property',wf:'B:0:3',t:'Thermal expansion',s:'V(T), α(T)',
  full:'Thermal expansion',
  desc:'Temperature dependence of volume from NpT MD averages (AIMD or ML-MD: anharmonic but classical) or from the QHA (quasiharmonic, with zero-point motion). Comparison with diffraction tests the lattice model; magnetovolume anomalies near magnetic transitions are not captured by fixed-spin lattice models.',
  eq:['α_{V} = (1/V)(∂V/∂T)_{P},   α_{L} ≈ α_{V}/3 (cubic)'],units:['K^{−1} (10^{−6} K^{−1})'],al:'thermal expansion volume alpha'},
@@ -1041,11 +1080,11 @@ const NODES = [
 {id:'m_conv',cat:'VI',type:'method',wf:'B:4:0',t:'Atomistic → continuum',s:'normalize · convert units',
  full:'Parameter transfer from atomistic to micromagnetic models',
  desc:'Converts discrete atomistic quantities into continuum micromagnetic parameters. Needs consistent Hamiltonian conventions, normalization per volume, lattice sums and SI units: J_{ij} becomes A_{ex}, K_{i} becomes K_{u}, D_{ij} becomes D.',
- eq:['M_{s} = Σ_{i∈cell} μ_{i} / V_{cell}   (μ_{B} → A m²: × 9.274×10^{−24})','A_{ex} = (1/12V_{a}) Σ_{j} J_{0j} r²_{0j}   (cubic, one atom per V_{a}, H = −Σ_{i<j} J_{ij} S_{i}·S_{j})','Simple cubic, nearest neighbours: A_{ex} = J/(2a)','K_{u} = K_{i}/V_{a} = MAE/V_{cell}','D (J m^{−2}) from D_{ij} by symmetry-dependent lattice sums (interfacial C_{nv}, bulk T or O, D_{2d})','Finite temperature: use M_{s}(T), A(T), K(T) from atomistic Monte Carlo'],
+ eq:['M_{s} = |Σ_{i∈cell} μ⃗_{i}| / V_{cell}   (1 μ_{B} = 9.274×10^{−24} A m²)','One-sublattice cubic ferromagnet: A_{ex} = (1/12V_{a}) Σ_{j} J^{pair}_{0j} r²_{0j}, with all neighbours of site 0 in the sum','Using raw exchange.out values: A_{ex} = (1/6V_{a}) Σ_{j} J^{TB2J}_{0j} r²_{0j}. Use the same energy units, and metres and joules for SI.','Simple cubic, nearest neighbours: A_{ex} = J^{pair}/(2a)','K_{u} = MAE/V_{cell} for a leading uniaxial term','D from a symmetry-dependent lattice sum over pair DMI vectors','Finite temperature: use M_{s}(T), A(T), K(T) from atomistic simulations'],
  in:['μ_{i} (DFT)','MAE (DFT + SOC)','J_{ij}, D_{ij} (TB2J)','M_{s}(T), K(T), A(T) (VAMPIRE)','Spin-wave stiffness [opt]'],out:['M_{s}, A_{ex}, K_{u}, D, with temperature-dependent sets'],
  units:['M_{s}: A m^{−1}','A_{ex}: J m^{−1}','K_{u}: J m^{−3}','D: J m^{−2}'],space:'Bridges atomic (0.2–1 nm) and continuum (≥ 1–5 nm) scales',time:'None — parameter mapping',
  lim:['Lattice sums assume slowly varying magnetization (continuum limit)','Long-range J_{ij} tails in metals affect the convergence of A_{ex}','Convention mismatches (factor ½, double counting, spin length) are a common source of factor-of-two errors'],
- docs:['stiffness','mumax_api'],mag:true,al:'parameter transfer coarse graining aex exchange stiffness ms ku'},
+ docs:['stiffness','tb2j_conv','tb2j_sd','mumax_api'],mag:true,al:'parameter transfer coarse graining aex exchange stiffness ms ku'},
 {id:'o_mmpar',cat:'VI',type:'output',wf:'B:4:1',t:'M_{s}, A_{ex}, K_{u}, D',s:'continuum parameters',
  full:'Micromagnetic material parameters',
  desc:'Continuum parameters for micromagnetic solvers: saturation magnetization M_{s}, exchange stiffness A_{ex}, anisotropy constants K_{u} (with axes), DMI constant D and Gilbert damping α. J_{ij} ≠ A_{ex} and K_{i} ≠ K_{u}: continuum constants are volume-normalized lattice sums.',
@@ -1065,9 +1104,9 @@ const NODES = [
  method:'Finite-difference discretization; time integration of the LLG equation (adaptive Runge–Kutta) or energy minimization (conjugate gradient, relaxation).',
  eq:['∂m/∂t = −γ/(1+α²) [m×B_{eff} + α m×(m×B_{eff})]','B_{eff} = −(1/M_{s}) δE/δm','E = ∫ [A_{ex}(∇m)² − K_{u}(m·u)² + ε_{DM} − μ_{0}M_{s} m·H − (μ_{0}M_{s}/2) m·H_{d}] dV'],
  in:['M_{s}, A_{ex}, K_{u}, D, α','Geometry, mesh, microstructure, H(t), T, currents'],
- out:['Domain structures, walls and vortices','Hysteresis loops, coercivity, remanence','Chiral textures and skyrmions (with D)','Switching, nucleation and domain-wall motion','Spin waves and FMR spectra [pp]','Current-driven dynamics (spin-transfer torque)','Thermally activated reversal (with a thermal field)','Demagnetizing and stray fields'],
+ out:['Domain structures, walls and vortices','Hysteresis loops, coercivity, remanence','DMI-stabilized spirals and skyrmions','Switching, nucleation and domain-wall motion','Spin waves and FMR spectra [pp]','Current-driven dynamics (spin-transfer torque)','Thermally activated reversal (with a thermal field)','Demagnetizing and stray fields'],
  space:'nm to μm (cells of about 1–5 nm)',time:'Physical time: ps–ns with time steps of about 0.01–1 ps (adaptive); none for energy minimization',
- lim:['Continuum model: invalid when magnetization varies on the atomic scale or close to T_{C}','|m| = 1: no longitudinal fluctuations; temperature enters through M_{s}(T), A(T), K(T)','Mesh-size dependence of thermal fields and narrow walls'],
+ lim:['Continuum model: invalid when magnetization varies on the atomic scale or close to T_{C}','The local magnetization direction has unit norm. Spatial averaging can still change the net magnetization magnitude. Finite-temperature parameters include M_{s}(T), A(T) and K(T). The thermal field describes directional noise.','Mesh-size dependence of thermal fields and narrow walls'],
  docs:['mumax','oommf'],mag:true,al:'llg micromagnetics landau lifshitz gilbert'},
 {id:'sw_mumax',cat:'VI',type:'software',wf:'B:5:0',t:'MuMax3',s:'GPU finite differences',
  full:'MuMax3 — GPU-accelerated micromagnetic simulation program (Ghent University)',
@@ -1095,9 +1134,10 @@ const NODES = [
  full:'Hysteresis loops, coercivity and remanence',
  desc:'Field hysteresis of the magnetization: coercive field H_{c} and remanence M_{r}, set by anisotropy, microstructure and reversal mechanism. Magnetic (field) hysteresis — not the thermal hysteresis of a first-order transition.',
  units:['μ_{0}H_{c}: T','M_{r}: A m^{−1}'],mag:true,al:'coercivity hysteresis loop remanence hc'},
-{id:'p_skx',cat:'VI',type:'property',wf:'B:6:2',t:'Chiral textures',s:'skyrmions · spirals (needs D)',
- full:'Chiral spin textures',
- desc:'Skyrmions, chiral domain walls and spin spirals stabilized by DMI.',units:['nm'],mag:true,al:'skyrmion chiral texture spiral'},
+{id:'p_skx',cat:'VI',type:'property',wf:'B:6:2',t:'DMI-stabilized textures',s:'chiral walls · skyrmions · spirals',
+ full:'Chiral spin textures stabilized by Dzyaloshinskii–Moriya interaction',
+ desc:'In this micromagnetic branch DMI selects a preferred chirality and can stabilize chiral domain walls, spirals or skyrmions. In a model with competing exchange interactions, spirals and skyrmions can also occur at D = 0.',
+ units:['nm'],docs:['textures'],mag:true,al:'skyrmion chiral texture spiral'},
 {id:'p_swmm',cat:'VI',type:'property',wf:null,t:'Spin waves & FMR',s:'Fourier analysis',
  full:'Spin waves and ferromagnetic resonance',
  desc:'Magnon spectra and resonance frequencies obtained by Fourier transforming the simulated magnetization dynamics.',units:['GHz'],mag:true,al:'spin waves fmr resonance magnonics'},
@@ -1140,7 +1180,7 @@ const NODES = [
 {id:'m_landau',cat:'VII',type:'method',wf:'C:1:0',t:'Landau theory',s:'sixth-order free energy',
  full:'Landau free-energy expansion (sixth order)',
  desc:'Phenomenological free energy in powers of the magnetization. With b > 0 the transition is second order at T_{0}; with b < 0 (and c > 0) it is first order, with a transition temperature T_{t} above T_{0}, metastability (spinodal) limits and a latent heat. Coefficients are fitted to M(T,H) isotherms (Arrott plots).',
- eq:['F(M,T) = F_{0} + (a/2)M² + (b/4)M⁴ + (c/6)M⁶ − μ_{0}HM','a = a_{0}(T − T_{0});   equation of state: μ_{0}H/M = a + bM² + cM⁴','First order if b < 0 (negative Arrott-plot slope, Banerjee criterion)','T_{t} = T_{0} + 3b²/(16a_{0}c);   superheating limit T* = T_{0} + b²/(4a_{0}c)'],
+ eq:['F(M,T,H) = F_{0} + (a/2)M² + (b/4)M⁴ + (c/6)M⁶ − μ_{0}HM','a = a_{0}(T − T_{0}),   μ_{0}H/M = a + bM² + cM⁴','At H = 0, with a_{0} > 0 and c > 0: b < 0 gives a first-order transition','H = 0, b < 0:  T_{t}(0) = T_{0} + 3b²/(16a_{0}c),   T_{sp,high}(0) = T_{0} + b²/(4a_{0}c)','At finite H, compare the free energies of stable minima for coexistence. A spinodal satisfies ∂F/∂M = 0 and ∂²F/∂M² = 0.'],
  in:['M(T,H) isotherms (measured or simulated)'],out:['a(T), b, c','Model M(T,H) and F(M,T)','T_{t}, T_{0} and spinodal limits','Transition order'],
  space:'Macroscopic, homogeneous mean field',time:EQUIL,
  lim:['Mean field: critical fluctuations are neglected','Expansion is valid near the transition (small M)','The spinodal width is the maximum metastability range, not the measured hysteresis','b is an effective fitted coefficient that implicitly contains magnetoelastic coupling'],
@@ -1158,14 +1198,16 @@ const NODES = [
  space:'Macroscopic, homogeneous mean field',time:EQUIL,
  lim:['Mean field with a single effective spin j','Spinodal limits overestimate measured hysteresis','Elastic heterogeneity and kinetics are absent'],
  docs:['br','franco'],mag:true,al:'bean rodbell magnetovolume eta first order'},
-{id:'p_Tt',cat:'VII',type:'property',wf:'C:2:0',t:'T_{t} (first order)',s:'heating · cooling',
- full:'First-order transition temperature T_{t}',
- desc:'Temperature at which the free energies of the two phases are equal. On heating and cooling the observed transitions are shifted by hysteresis. Not a Curie temperature: T_{C} refers to a continuous transition.',
- eq:['Landau: T_{t} = T_{0} + 3b²/(16a_{0}c)'],units:['K'],mag:true,al:'transition temperature first order tt'},
+{id:'p_Tt',cat:'VII',type:'property',wf:'C:2:0',t:'Coexistence T_{t}',s:'first order · equal free energies',
+ full:'First-order coexistence temperature T_{t}',
+ desc:'At the equilibrium first-order transition the two phases have equal free energies. For a first-order ferromagnet–paramagnet transition this is also the Curie transition. Heating and cooling measurements can switch at different temperatures because of metastability and nucleation.',
+ eq:['Landau at H = 0, a_{0} > 0, b < 0, c > 0: T_{t}(0) = T_{0} + 3b²/(16a_{0}c)','At fixed H below the critical endpoint: F(M_{1},T_{t},H) = F(M_{2},T_{t},H) for the two competing minima'],
+ units:['K'],docs:['fe2p','br'],mag:true,al:'transition temperature first order coexistence tt'},
 {id:'p_spin',cat:'VII',type:'property',wf:'C:2:1',t:'Spinodal limits',s:'metastability width ΔT_{sp}',
  full:'Spinodal (metastability) limits',
- desc:'Temperatures at which a phase stops being locally stable (∂²F/∂M² = 0). Their separation is the largest possible thermal hysteresis in the mean-field model — an upper bound, not the measured hysteresis.',
- eq:['Landau: lower limit T_{0}, upper limit T* = T_{0} + b²/(4a_{0}c)','ΔT_{sp} = b²/(4a_{0}c)'],units:['K'],mag:true,al:'spinodal metastability supercooling superheating'},
+ desc:'A spinodal is the limit of local stability of a stationary phase. The interval between the two spinodals gives the range of metastability in the model. Experimental thermal hysteresis also depends on nucleation, defects and the measurement protocol.',
+ eq:['At H = 0, a_{0} > 0, b < 0, c > 0: T_{sp,low}(0) = T_{0},   T_{sp,high}(0) = T_{0} + b²/(4a_{0}c)','ΔT_{sp}(0) = b²/(4a_{0}c)','At finite H, solve simultaneously: aM + bM³ + cM⁵ − μ_{0}H = 0 and a + 3bM² + 5cM⁴ = 0','For the two coexisting phases below the critical endpoint: ΔT_{sp}(H) = T_{sp,high}(H) − T_{sp,low}(H)'],
+ units:['K'],mag:true,al:'spinodal metastability supercooling superheating'},
 {id:'p_order',cat:'VII',type:'property',wf:'C:2:2',t:'Transition order',s:'b < 0 · η > 1 · n > 2',
  full:'Order of the magnetic transition',
  desc:'First-order character inferred from a negative Landau b (Arrott-plot slope), a Bean–Rodbell η above 1, or a field exponent n of ΔS_{m} exceeding 2 near the transition.',
@@ -1202,11 +1244,16 @@ const NODES = [
 {id:'p_Stot',cat:'VII',type:'property',wf:'C:5:2',t:'Total entropy S(T,H)',s:'S_{vib} + S_{mag} + S_{el}',
  full:'Total entropy curves',
  desc:'Total entropy versus temperature at fixed field, from calorimetry or from the sum of vibrational, magnetic and electronic contributions. Needed for the adiabatic temperature change.',
- eq:['S(T,H) = ∫_{0}^{T} C_{p}(T′,H)/T′ dT′ (+ latent contributions)','S ≈ S_{vib} + S_{mag} + S_{el}'],units:['J kg^{−1} K^{−1}'],al:'total entropy entropy curves'},
-{id:'p_dTad',cat:'VII',type:'property',wf:'C:6:2',t:'ΔT_{ad}',s:'needs S(T,H) or C_{p}',
+ eq:['At each field: S(T,H) = S(T_{ref},H) + ∫ C^{total}_{p,H}(T′)/T′ dT′ from T_{ref} to T','Use a common entropy scale across fields. Add the latent entropy L/T_{t} once if the heat-capacity integration excludes it.','S ≈ S_{vib} + S_{mag} + S_{el} when the contributions are consistently separated'],units:['J kg^{−1} K^{−1}'],al:'total entropy entropy curves'},
+{id:'p_Cptot',cat:'VII',type:'property',wf:'C:6:1',t:'Total heat capacity',s:'sample C_{p,H}(T)',
+ full:'Total heat capacity at fixed pressure and field',
+ desc:'Calorimetry at each field gives the heat capacity of the whole sample. A model must include the lattice, magnetic and electronic response on a common mass or molar basis, with coupling accounted for consistently. Harmonic phonons supply a lattice contribution at fixed volume.',
+ eq:['C^{total}_{p,H} = T (∂S_{tot}/∂T)_{p,H}'],units:['J kg^{−1} K^{−1} for mass-specific ΔS_{m}'],docs:['franco'],mag:true,al:'total heat capacity specific heat calorimetry cp field'},
+{id:'p_dTad',cat:'VII',type:'property',wf:'C:6:2',t:'ΔT_{ad}',s:'isentropic field change',
  full:'Adiabatic temperature change',
- desc:'Temperature change on adiabatic field application. Obtained from total-entropy curves at constant entropy, or approximately from ΔS_{m} and C_{p}; it cannot be obtained from ΔS_{m} alone.',
- eq:['ΔT_{ad}(T_{i}, ΔH) = T(S, H_{f}) − T(S, H_{i}) at constant total S','Approximation: ΔT_{ad} ≈ −(T/C_{p}(T,H)) ΔS_{m}(T, ΔH)'],units:['K'],mag:true,al:'adiabatic temperature change delta t ad'},
+ desc:'For a reversible adiabatic field change, match the total entropy at the initial and final fields. Use field-dependent equilibrium entropy curves including latent heat near a first-order transition. A small-temperature-change approximation uses the signed isothermal entropy change and the total heat capacity.',
+ eq:['S_{tot}(T_{i},H_{i}) = S_{tot}(T_{f},H_{f}),   ΔT_{ad} = T_{f} − T_{i}','For small ΔT and slowly varying heat capacity: ΔT_{ad} ≈ −T_{i} ΔS_{m}(T_{i},H_{i}→H_{f}) / C^{total}_{p}(T_{i},H_{f})'],
+ units:['K'],docs:['franco'],mag:true,al:'adiabatic temperature change delta t ad'},
 {id:'p_RC',cat:'VII',type:'property',wf:'C:6:0',t:'Refrigerant capacity',s:'RC from ΔS_{m}(T)',
  full:'Refrigerant capacity',
  desc:'Figure of merit combining the size and width of the ΔS_{m}(T) peak.',
@@ -1222,6 +1269,8 @@ const EDGES = [
 ['sw_mcsqs','m_sqs','ip'],['sw_mattergen','m_gen','ip'],
 ['sw_mcsqs','o_struct','d','SQS supercell'],
 ['sw_mattergen','o_struct','d','candidate structures (validate with DFT)'],
+['in_crystal','o_struct','d','ordered lattice and atomic positions'],
+['in_comp','o_struct','d','explicitly assigned sites for an ordered cell'],
 ['o_struct','m_dft','d','structure'],
 ['o_struct','sw_mattersim','d','structure'],
 ['in_dft','m_dft','d','functional, U, basis, k-mesh, initial moments'],
@@ -1233,6 +1282,8 @@ const EDGES = [
 ['m_dft','p_mspin','d','spin density'],['m_soc','p_morb','d','requires SOC'],
 ['m_soc','o_mae','d','E(θ, φ) differences'],
 ['m_dft','o_EV','d','energies at several volumes'],
+['m_dft','o_relaxed','x','structural relaxation in the chosen magnetic state'],
+['sw_mattersim','o_relaxed','x','relaxation with a validated potential'],
 ['m_dft','p_dos','d','eigenvalues'],['m_dft','p_ground','d','energies of magnetic orders'],
 ['m_dft','p_elastic','x','stress–strain'],
 ['sw_wien2k','p_hyp','d','hyperfine fields'],['sw_vasp','p_hyp','d','LHYPERFINE [opt]'],
@@ -1250,18 +1301,18 @@ const EDGES = [
 ['sw_tb2j','o_jani','d','SOC input only'],
 ['sw_tb2j','p_magnon','x','linear spin-wave post-processing'],
 ['p_ground','o_jij','x','total-energy mapping (alternative route)'],
-['o_jij','in_spinH','d','J_{ij} (vampire.UCF from TB2J; mind the factor-2 convention)'],
+['o_jij','in_spinH','d','tensorial vampire.UCF already contains converted exchange values'],
 ['o_dij','in_spinH','d','D_{ij} (tensorial exchange)'],
 ['o_jani','in_spinH','d','anisotropic exchange tensor'],
 ['o_mu','in_spinH','d','spin length μ_{i}'],
 ['o_mae','in_spinH','d','K_{i} per atom'],
-['o_jij','p_Tc','x','mean-field estimate (overestimates)'],
+['o_jij','p_Tc','x','mean-field estimate using J^{pair} = 2J^{TB2J}'],
 ['in_spinH','m_mc','d','spin Hamiltonian'],['in_spinH','m_asd','d','spin Hamiltonian'],
 ['in_cspin','m_mc','d','T, H, size'],['in_cspin','m_asd','d','T, H(t), λ, Δt'],
 ['sw_vampire','m_mc','i'],['sw_vampire','m_asd','i'],
 ['m_mc','p_MTH','d','equilibrium averages'],
-['m_mc','p_Tc','d','χ peak, Binder cumulant'],
-['p_MTH','p_Tc','x','inflection of M(T)'],
+['m_mc','p_Tc','x','susceptibility peaks or Binder crossings for the ordering mode'],
+['p_MTH','p_Tc','x','FM M(T) or sublattice order parameter'],
 ['m_mc','p_chi','d','fluctuations'],['m_mc','p_cmag','d','energy fluctuations'],
 ['m_mc','p_KT','x','constrained Monte Carlo'],
 ['m_mc','p_AT','x','domain-wall free energy or spin-wave stiffness'],
@@ -1275,7 +1326,7 @@ const EDGES = [
 ['p_cmag','p_Smag','x','∫C_{mag}/T dT'],
 ['o_mu','m_conv','d','M_{s} = Σμ_{i}/V'],
 ['o_mae','m_conv','d','K_{u} = MAE/V'],
-['o_jij','m_conv','x','lattice sum → A_{ex}'],
+['o_jij','m_conv','x','lattice sum with J^{pair} = 2J^{TB2J} → A_{ex}'],
 ['o_dij','m_conv','x','lattice sum → D'],
 ['p_magnon','m_conv','x','spin-wave stiffness → A_{ex}'],
 ['p_MTH','m_conv','d','M_{s}(T)'],['p_KT','m_conv','d','K(T)'],['p_AT','m_conv','d','A(T)'],
@@ -1285,16 +1336,23 @@ const EDGES = [
 ['o_mmpar','m_llg','d','M_{s}, A_{ex}, K_{u}, D, α'],
 ['in_mm','m_llg','d','geometry, mesh, H, T'],
 ['sw_mumax','m_llg','i'],['sw_oommf','m_llg','i'],
-['m_llg','p_domains','d'],['m_llg','p_loopmm','d'],['m_llg','p_skx','d','requires D'],
+['m_llg','p_domains','d'],['m_llg','p_loopmm','d'],['m_llg','p_skx','d','DMI-stabilized branch'],
 ['m_llg','p_swmm','x','Fourier analysis'],['m_llg','p_switch','d'],['m_llg','p_stt','d','spin-transfer torque terms'],['m_llg','p_stray','d'],
 ['m_dft','m_aimd','d','DFT forces at every step'],
 ['in_md','m_aimd','d','T, P, ensemble'],['in_md','m_mlmd','d','T, P, ensemble'],
 ['m_dft','sw_mattersim','x','DFT data for fine-tuning [opt]'],
 ['sw_mattersim','m_mlmd','d','ML forces and stresses'],
-['in_disp','o_fc','d','POSCAR-{number} → single-point forces'],
-['m_dft','o_fc','d','forces (IBRION = −1) or DFPT Φ (IBRION = 7, 8)'],
-['sw_mattersim','o_fc','d','forces of displaced supercells'],
-['o_fc','sw_phonopy','d','FORCE_SETS or FORCE_CONSTANTS'],
+['o_relaxed','m_disp','d','relaxed reference cell'],
+['sw_phonopy','m_disp','i'],
+['m_disp','in_disp','d','phonopy-init -d: numbered supercells'],
+['in_disp','m_force','d','fixed displaced geometries'],
+['sw_vasp','m_force','i'],['sw_qe','m_force','i'],['sw_wien2k','m_force','i'],['sw_mattersim','m_force','i'],
+['m_force','o_forces','d','atomic forces for each displacement'],
+['o_forces','o_fc','x','fit Φ from matched displacements and forces'],
+['o_relaxed','m_dfpt','d','undisplaced reference structure'],
+['sw_vasp','m_dfpt','i'],['sw_qe','m_dfpt','i'],
+['m_dfpt','o_fc','d','harmonic force constants from linear response'],
+['o_fc','sw_phonopy','d','Φ for the dynamical matrix'],
 ['sw_phonopy','m_phon','ip'],
 ['sw_phonopy','p_phdisp','d'],['sw_phonopy','p_Svib','d','harmonic S_{vib}(T)'],['sw_phonopy','p_Cplat','d','C_{V}(T)'],
 ['sw_phonopy','o_fvib','d','phonons at each volume'],
@@ -1312,7 +1370,12 @@ const EDGES = [
 ['exp_MTH','m_landau','d','isotherms'],['exp_MTH','m_maxwell','d','isofields'],['exp_MTH','m_cc','d','T_{t}(H), ΔM'],
 ['exp_MTH','exp_hys','x','heating vs cooling'],
 ['exp_cal','p_dSt','x','L/T_{t}'],
-['exp_cal','p_Stot','d','∫C_{p}/T dT'],
+['exp_cal','p_Cptot','d','measured total C_{p,H}(T)'],
+['exp_cal','p_Stot','x','include latent entropy excluded by heat-capacity integration'],
+['p_Cplat','p_Cptot','x','lattice contribution on a constant-pressure basis'],
+['p_cmag','p_Cptot','x','magnetic contribution on a consistent basis'],
+['p_Sel','p_Cptot','x','electronic heat capacity from the entropy derivative'],
+['p_Cptot','p_Stot','x','integrate total C_{p,H}/T on a common entropy scale'],
 ['sw_python','m_landau','i'],['sw_python','m_br','i'],['sw_python','m_maxwell','i'],['sw_python','m_cc','i'],
 ['m_landau','p_Tt','d'],['m_landau','p_spin','d'],['m_landau','p_order','d','sign of b'],['m_landau','p_modelM','d'],
 ['m_br','p_Tt','d'],['m_br','p_spin','d'],['m_br','p_order','d','η'],['m_br','p_modelM','d'],
@@ -1322,10 +1385,10 @@ const EDGES = [
 ['p_spin','exp_hys','c','upper bound vs measured'],
 ['p_dSm','p_RC','x','integrate over T'],
 ['p_dSm','p_order','x','field exponent n'],
-['p_dSm','p_dTad','x','with C_{p}: ΔT_{ad} ≈ −TΔS_{m}/C_{p}'],
-['p_Cplat','p_dTad','x','C_{p} for the approximation'],
+['p_dSm','p_dTad','x','signed ΔS_{m} with total C_{p,H} for small ΔT'],
+['p_Cptot','p_dTad','x','total sample heat capacity with ΔS_{m}'],
 ['p_Svib','p_Stot','d','lattice part'],['p_Smag','p_Stot','d','spin part'],['p_Sel','p_Stot','d','electronic part'],
-['p_Stot','p_dTad','d','constant-entropy construction']
+['p_Stot','p_dTad','d','equal total entropy at the initial and final fields']
 ];
 
 // ---------- Graph model and tracing ----------
@@ -1442,7 +1505,7 @@ function drawGlyph(g,type,x,y,color,r=4.6){
 }
 
 // ---------- State ----------
-const state={mode:'workflow',full:false,pinned:null,hovered:null,
+const state={mode:'workflow',full:false,pinned:null,hovered:null,route:null,
   catHidden:new Set(),catCollapsed:new Set(),typeHidden:new Set(),focus:'',magOnly:false,allLabels:false,
   matches:new Set(),section:'I'};
 const phone=matchMedia('(max-width:979px)');
@@ -1450,9 +1513,26 @@ const initialPage=document.querySelector('main.page').cloneNode(true);
 
 // ---------- Workflow board ----------
 const map=$('#map');
-const WF={W:152,H:44,pitch:58,width:1260,colX:c=>101+178*c,bands:{A:{rows:6},B:{rows:3},C:{rows:3}}};
+const WF={W:152,H:44,pitch:58,width:1260,colX:c=>101+178*c,bands:{A:{rows:6},B:{rows:4},C:{rows:3}}};
 {let y=0;for(const b of ['A','B','C']){WF.bands[b].top=y;y+=40+WF.pitch*WF.bands[b].rows+2+14;}WF.height=y-6;}
 const wfNodes=NODES.filter(n=>n.wf);
+// Members are chosen for each task. Highlight only real graph edges between them.
+const ROUTES={
+  tc:{label:'T_{C}',goal:'p_Tc',nodes:['in_crystal','o_struct','m_dft','sw_vasp','sw_w90','sw_tb2j','o_jij','o_mu','in_spinH','sw_vampire','m_mc','p_MTH','p_Tc']},
+  phonons:{label:'Phonons',goal:'o_fvib',nodes:['o_struct','m_dft','sw_vasp','o_relaxed','m_disp','in_disp','m_force','o_forces','m_dfpt','o_fc','sw_phonopy','o_fvib']},
+  domains:{label:'Domains',goal:'p_domains',nodes:['m_dft','m_soc','o_mu','o_mae','sw_w90','sw_tb2j','o_jij','o_dij','m_conv','o_mmpar','in_mm','m_llg','sw_mumax','sw_oommf','p_domains']},
+  mce:{label:'Magnetocaloric effect',goal:'p_dTad',nodes:['exp_MTH','exp_vol','in_brpar','m_landau','m_br','p_modelM','m_maxwell','p_dSm','exp_cal','p_Cptot','p_Stot','p_dTad']}
+};
+for(const route of Object.values(ROUTES)){
+  const up=route.nodes.filter(id=>id!==route.goal);
+  const cls=new Map(up.map(id=>[id,'up']));
+  cls.set(route.goal,'self');
+  const ecls=new Map();
+  for(const edge of EDGE){
+    if(edge.kind!=='c' && cls.has(edge.s) && cls.has(edge.t)) ecls.set(edge.id,'up');
+  }
+  route.trace={cls,ecls,up,dn:[]};
+}
 const wfSet=new Set(wfNodes.map(n=>n.id));
 const posOf=n=>{const [band,c,r]=n.wf.split(':');return {band,c:+c,r:+r};};
 const PANEL_NOTE={II:'one method · four codes',VI:'MuMax3 and OOMMF are alternative solvers'};
@@ -1568,12 +1648,7 @@ function drawPanels(layer,L){
 }
 function adjacent(a,b){return !!a && !!b && a.band===b.band && ((a.c===b.c && Math.abs(a.r-b.r)===1) || (a.r===b.r && Math.abs(a.c-b.c)===1));}
 function wfEdges(boxes){
-  return EDGE.filter(e=>{
-    if(!boxes.has(e.s)||!boxes.has(e.t)) return false;
-    if(e.kind!=='i') return true;
-    // draw software–method links only when every method of that software sits next to it
-    return implOf.get(e.s).every(ie=>adjacent(boxes.get(ie.s),boxes.get(ie.t)));
-  });
+  return EDGE.filter(e=>boxes.has(e.s) && boxes.has(e.t));
 }
 function drawMap(){
   nodeEls.clear();edgeEls.clear();
@@ -1586,7 +1661,7 @@ function drawMap(){
   const edges=wfEdges(L.boxes),use=new Map(),plans=new Map(),ports=new Map();
   for(const e of edges){
     const a=L.boxes.get(e.s),b=L.boxes.get(e.t);
-    const p=e.kind==='i'?(a.c===b.c?(a.r<b.r?{sa:'B',sb:'T',mid:()=>[]}:{sa:'T',sb:'B',mid:()=>[]}):(a.c<b.c?{sa:'R',sb:'L',mid:()=>[]}:{sa:'L',sb:'R',mid:()=>[]})):planEdge(a,b,L.G,use);
+    const p=planEdge(a,b,L.G,use);
     plans.set(e.id,p);
     for(const [id,side,other] of [[e.s,p.sa,b],[e.t,p.sb,a]]){const k=id+side;if(!ports.has(k)) ports.set(k,[]);ports.get(k).push({e:e.id,o:other});}
   }
@@ -1601,6 +1676,8 @@ function drawMap(){
     const a=L.boxes.get(e.s),b=L.boxes.get(e.t),p=plans.get(e.id);
     const pa=portPoint(a,p.sa,offs.get(e.s+p.sa+e.id)||0),pb=portPoint(b,p.sb,offs.get(e.t+p.sb+e.id)||0);
     const path=svg('path',{class:'wire '+e.kind,d:roundPath([pa,...p.mid(pa,pb),pb]),'data-edge':e.id});
+    // Reveal longer software links on selection so they do not crowd the overview.
+    if(e.kind==='i' && !implOf.get(e.s).every(ie=>adjacent(L.boxes.get(ie.s),L.boxes.get(ie.t)))) path.classList.add('on-trace');
     if(e.kind==='d'||e.kind==='x') path.setAttribute('marker-end','url(#tip-n)');
     const tip=svg('title');tip.textContent=plain(byId.get(e.s).t)+' → '+plain(byId.get(e.t).t)+(e.label?': '+plain(e.label):'');path.append(tip);
     wires.append(path);edgeEls.set(e.id,path);
@@ -1660,35 +1737,39 @@ function bindNode(target,id){
 // ---------- Selection, highlight and detail ----------
 function hover(id){if(state.hovered===id) return;state.hovered=id;refresh();}
 function togglePin(id){choose(state.pinned===id?null:id);}
-function choose(id){
-  state.pinned=id||null;state.hovered=null;
+function choose(id,route=null){
+  state.pinned=id||null;state.hovered=null;state.route=route;
   if(id && state.mode==='workflow' && phone.matches){
     const n=byId.get(id),target=n.wf?n.cat:null;
     if(target && target!==state.section){state.section=target;$('#section').value=target;focusCard=id;drawMap();}
   }
   refresh();
   const n=id && byId.get(id);
-  $('#sr').textContent=n?`Selected ${plain(n.t)}. ${traceOf(id,state.full).up.length} upstream and ${traceOf(id,state.full).dn.length} downstream.`:'Selection cleared.';
+  const trace=currentTrace();
+  $('#sr').textContent=n?`Selected ${route?plain(ROUTES[route].label)+' route to ':''}${plain(n.t)}. ${trace.up.length} upstream and ${trace.dn.length} downstream.`:'Selection cleared.';
 }
-function clearSelection(){state.pinned=null;state.hovered=null;refresh();}
+function clearSelection(){choose(null);}
 let detailVisible=false;
 function updateSelbar(){
   const bar=$('#selbar'),id=state.pinned;
   if(!id || detailVisible){bar.hidden=true;return;}
-  const n=byId.get(id),tr=traceOf(id,state.full);
+  const n=byId.get(id),tr=currentTrace();
   $('#seldot').style.background=catById.get(n.cat).color;
   const t=$('#seltitle');t.replaceChildren();mathText(t,n.t);
-  $('#selmeta').textContent=`${TYPES[n.type].name} · ${n.cat} · ${tr.up.length} upstream · ${tr.dn.length} downstream${state.full?' (full chain)':''}`;
+  $('#selmeta').textContent=state.route?plain(ROUTES[state.route].label)+' route':`${TYPES[n.type].name} · ${n.cat} · ${tr.up.length} upstream · ${tr.dn.length} downstream${state.full?' (full chain)':''}`;
   bar.hidden=false;
 }
 let lastKey='';
 function refresh(force=false){
   const id=state.pinned||state.hovered;
-  const key=id+'|'+state.pinned+'|'+state.full+'|'+[...state.matches].join();
+  const key=id+'|'+state.pinned+'|'+state.full+'|'+state.route+'|'+[...state.matches].join();
   if(!force && key===lastKey) return;
   const detailChanged=!lastKey.startsWith((id||'null')+'|'+state.pinned+'|'+state.full);
   lastKey=key;
-  const tr=id?traceOf(id,state.full):null;
+  const tr=currentTrace();
+  $('#trace-direct').setAttribute('aria-pressed',String(!state.route && !state.full));
+  $('#trace-full').setAttribute('aria-pressed',String(!state.route && state.full));
+  for(const button of $('#routes').querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.route===state.route));
   for(const [k,g] of nodeEls){
     const c=tr?tr.cls.get(k):null;
     for(const name of ['self','up','dn','cm']) g.classList.toggle(name,c===name);
@@ -1784,11 +1865,11 @@ function inspect(id){
   box.append(rel);
 }
 const OVERVIEW={
-  I:'ATAT mcsqs builds SQS supercells for chemical disorder; MatterGen proposes candidate crystals. Both hand structure models to DFT or MatterSim.',
+  I:'Start from a known ordered CIF/POSCAR, build a disordered supercell with ATAT mcsqs, or generate a candidate with MatterGen. The resulting structure goes to DFT or MatterSim.',
   II:'VASP, Quantum ESPRESSO, WIEN2k or OpenMX solve the spin-polarized Kohn–Sham problem; relativistic (SOC) runs add anisotropy and orbital moments.',
   III:'Wannier90 Hamiltonians (from VASP or QE) or OpenMX orbital Hamiltonians go to TB2J, which returns J_{ij} and, with SOC, DMI and anisotropic exchange.',
   IV:'VAMPIRE solves the classical spin Hamiltonian: Metropolis Monte Carlo for equilibrium M(T,H) and T_{C} (no physical time), stochastic LLG for dynamics in femtosecond steps.',
-  V:'AIMD (DFT forces) and ML-MD (MatterSim) give thermal expansion; Phonopy gives phonons and S_{vib}; gibbs2 combines E(V) and F_{vib}(T,V) in the QHA.',
+  V:'Phonopy builds harmonic force constants from forces on displaced supercells or accepts them from DFPT. Phonons at several volumes and E(V) feed the QHA. NpT molecular dynamics provides a separate route to thermal expansion.',
   VI:'Atomistic parameters are normalized into M_{s}, A_{ex}, K_{u} and D for MuMax3 or OOMMF, alternative solvers of the same LLG model.',
   VII:'Python scripts fit Landau and Bean–Rodbell models and evaluate ΔS_{m} (Maxwell), ΔS_{t} (Clausius–Clapeyron) and ΔT_{ad} from total entropy.'
 };
@@ -2025,7 +2106,11 @@ async function buildNetwork(keepView){
   $('#netstatus').textContent=netVis.nodes.length?'':'No nodes match these filters.';
   return view;
 }
-function currentTrace(){const id=state.pinned||state.hovered;return id?traceOf(id,state.full):null;}
+function currentTrace(){
+  if(state.route) return ROUTES[state.route].trace;
+  const id=state.pinned||state.hovered;
+  return id?traceOf(id,state.full):null;
+}
 function pushNetworkHighlight(tr){
   if(!netView || !netVis) return;
   const ncls={},ecls={},rank={self:4,up:3,dn:2,cm:1};
@@ -2214,8 +2299,7 @@ function selectView(next){
   refresh(true);
 }
 function setTrace(full){
-  state.full=full;
-  $('#trace-direct').setAttribute('aria-pressed',String(!full));$('#trace-full').setAttribute('aria-pressed',String(full));
+  state.route=null;state.full=full;
   refresh(true);
 }
 function resetAll(){
@@ -2246,6 +2330,15 @@ async function copy(value,status){
 }
 function setup(){
   const sr=el('p',{id:'sr',class:'vh','aria-live':'polite'});document.querySelector('main.page').append(sr);
+  for(const [key,route] of Object.entries(ROUTES)){
+    const button=el('button',{type:'button','data-route':key,'aria-pressed':'false'});
+    mathText(button,route.label);
+    button.addEventListener('click',()=>{
+      if(state.route===key){clearSelection();return;}
+      choose(route.goal,key);
+    });
+    $('#routes').append(button);
+  }
   const cl=$('#catlegend');
   for(const c of CATS){const li=el('li'),d=el('span',{class:'dot'});d.style.background=c.color;const b=el('b');b.style.color=c.color;b.textContent=c.id;li.append(d,b,' '+c.name);cl.append(li);}
   const sec=$('#section');for(const c of CATS) sec.add(new Option(c.id+' · '+c.short,c.id));

@@ -11,7 +11,7 @@ The page has two views:
 - **Workflow.** A readable board of seven numbered sections. Solid arrows mark direct data transfer, dashed arrows mark an additional calculation or post-processing step, and dotted lines connect software to the methods it implements. A `+n` badge on a card marks linked properties that are listed in the details panel and the Network view.
 - **Network.** A force-directed graph of every node and link. Hover to highlight a node's neighbours and click to pin it. Upstream nodes turn amber and downstream nodes turn cyan. Categories can be hidden or collapsed into one node, and nodes can be filtered by type, focused on one software, method or magnetic property, searched, zoomed and panned.
 
-The **Trace** switch toggles between direct neighbours and the full upstream and downstream chain. The details panel lists each node's description, method, equations, inputs, outputs, units, connected software, spatial and physical time scales, limitations, and links to official documentation.
+The **Trace** switch toggles between direct neighbours and the full upstream and downstream chain. **Trace a route** highlights the steps leading to a Curie temperature, phonon free energy, magnetic domains, or the magnetocaloric effect. Select the same route again to clear it. The details panel lists each node's description, method, equations, inputs, outputs, units, connected software, spatial and physical time scales, limitations, and links to official documentation.
 
 ### Categories
 
@@ -35,7 +35,7 @@ The **Trace** switch toggles between direct neighbours and the full upstream and
 1. In Google Sites, choose **Insert → Embed → By URL** and paste `https://Talos3000.github.io/multiscale-magnetism/`, or choose **Embed code** and paste:
 
    ```html
-   <iframe src="https://munkhuu12.github.io/multiscale-magnetism/" title="Multiscale computational magnetism workflow" width="100%" height="1600" style="border:0" loading="lazy"></iframe>
+   <iframe src="https://talos3000.github.io/multiscale-magnetism/" title="Multiscale computational magnetism workflow" width="100%" height="1600" style="border:0" loading="lazy"></iframe>
    ```
 
 2. Drag the embed box to the full page width and make it tall enough to show the board (about 1,400–1,700 px).
